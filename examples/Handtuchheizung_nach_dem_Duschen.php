@@ -3,9 +3,10 @@
 //
 // Start:  Dusch-Szene geht an und außen < AUSSEN_MAX → Heizung sofort an,
 //         zu jeder Tageszeit.
-// Ende:   „Wasser aus" wird erkannt, dann TROCKNEN Minuten Trockenzeit. Die
-//         letzten NACHLAUF Minuten übernimmt die Restwärme, die Heizung geht
-//         also schon TROCKNEN − NACHLAUF Minuten nach „Wasser aus" aus.
+// Ende:   Die Heizung soll nur die Handtücher trocknen. Sie läuft insgesamt
+//         HEIZZEIT Minuten ab Start, mindestens aber NACH_MIN Minuten nach dem
+//         letzten „Wasser aus". Wer lange duscht, hat schon vorgeheizt, der
+//         Nachlauf wird entsprechend kürzer. Danach wärmt die Restwärme nach.
 // Wasser aus, erstes Signal gewinnt:
 //   1. Warmwasserspeicher ist um ≥ WW_DROP gefallen und fällt seit WW_RUHE
 //      Minuten nicht mehr (nur wenn die Wärmepumpe gerade nicht nachlädt).
@@ -34,8 +35,8 @@ const FEUCHTE     = 53162;   // Vallox\Luftfeuchte (Abluft)
 
 const AUSSEN_MAX  = 22.0;    // °C
 const SOLL        = 30;      // °C Solltemperatur während des Laufs (Gerätemaximum)
-const TROCKNEN    = 60;      // min Trockenzeit ab „Wasser aus"
-const NACHLAUF    = 20;      // min Restwärme nach dem Ausschalten
+const HEIZZEIT    = 35;      // min Heizzeit gesamt ab Start (vorher fest 40 min nach „Wasser aus")
+const NACH_MIN    = 15;      // min Heizzeit mindestens nach dem letzten „Wasser aus"
 const DUSCHEN_MAX = 45;      // min ohne Erkennung → gilt als Wasser aus
 const BADEN       = 90;      // min Laufzeit nach Druck auf „Baden"
 const LAUF_MAX    = 120;     // min Sicherheitsgrenze für den ganzen Lauf
@@ -238,7 +239,8 @@ function wasserAus(int $ts, string $grund): void
     $z['wasserAus'] = $ts;
     speichern($z);
     // ein späteres „Wasser aus" verlängert, verkürzt aber nie (wichtig beim Baden)
-    $ausUm = max($ts + (TROCKNEN - NACHLAUF) * 60, GetValueInteger($vAusUm));
+    // Ende richtet sich nach der Laufzeit: HEIZZEIT ab Start, mindestens NACH_MIN nach „Wasser aus"
+    $ausUm = max($z['start'] + HEIZZEIT * 60, $ts + NACH_MIN * 60, GetValueInteger($vAusUm));
     SetValueInteger($vPhase, PHASE_TROCKNEN);
     SetValueInteger($vAusUm, $ausUm);
     status(sprintf('Wasser aus %s (%s) – trocknet, Heizung aus um %s', date('H:i', $ts), $grund, date('H:i', $ausUm)));
